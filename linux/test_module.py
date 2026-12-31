@@ -144,6 +144,7 @@ PULSE = "/tmp/pulse.wav"
 ALSO = {"Octave": "EmbeddedCommands yes", "GlottalWaveKind": f"GlottalWave {PULSE}"}
 TEXTS = {"Octave": "{{f0style sing}}{{c4}} La {{e4}} la {{g4}} la.", "ReadDigits": "There are 345 hens.",
          "mitalk Phonemes": "F: DH IY C: 'OW LX DD C: MM 'AE NN )N C: SS 'AE DX F: IH NN F: AX C: RR 'AA KK * - ER .",
+         "infovox330 PlainLetters": "One two three. The word K\u00e4se is here. Four five six.",
          "infovox330 ControlTags": "One \\Pit=60\\ two three.",
          "softvoice Phonemes": "/HEH5LOW WER5LD DHIHS IHZ AX TEH5ST."}
 RATES = {"EngineSpeeds": 60}

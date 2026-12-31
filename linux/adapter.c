@@ -26,9 +26,10 @@ const char *const sdm_names = "*_~^|`#"; /* it reads these aloud; and "#5" would
 const int sdm_has_pitch = 1;
 const int sdm_has_range = 0;
 
-enum { O_TAGS, O_ENGINEVOLUME, O_REALTIME };
+enum { O_TAGS, O_PLAIN, O_ENGINEVOLUME, O_REALTIME };
 SdmOption sdm_options[] = {
     SDM_YES_NO("ControlTags", "whether the engine's own control tags in a text are obeyed, \\Pit=30\\ for example, as programs for SAPI 4 write them", 1),
+    SDM_YES_NO("PlainLetters", "whether a letter or sign that would make this engine drop a whole sentence, such as \303\244 in American English, is replaced by a plain one; with no it is as on Windows", 1),
     SDM_YES_NO("SetEngineVolume", "whether the volume is told to the engine too; it takes it and changes nothing, so the volume is always applied to the sound", 0),
     SDM_NUMBER("RealTime", "the engine's real time attribute; it takes it and changes nothing; -1 leaves it alone", -1, 2000000000, -1),
     SDM_END };
@@ -317,7 +318,7 @@ static void put_text(const Vox *v, const char *s, int n)
 {
     int i;
     for (i = 0; i < n; i++) {
-        const char *other = instead(v->langid, i ? (unsigned char)s[i - 1] : ' ', (unsigned char)s[i], i + 1 < n ? (unsigned char)s[i + 1] : ' ');
+        const char *other = !OPT(O_PLAIN) ? NULL : instead(v->langid, i ? (unsigned char)s[i - 1] : ' ', (unsigned char)s[i], i + 1 < n ? (unsigned char)s[i + 1] : ' ');
         if (is_letter((unsigned char)s[i]) || isdigit((unsigned char)s[i])) run.words = 1;
         if (other) put_raw(other);
         else {
@@ -483,7 +484,7 @@ static int speak_run(const Vox *v, const SdmParams *p)
                        reach(&pitch, v->pitch, v->pitch_reach, p->pitch),
                        OPT(O_ENGINEVOLUME) ? p->volume * 65535 / 100 : 65535, OPT(O_REALTIME), &sink);
         if (rc < 0) voice = ivx_voice(v->guid);          /* the engine was started again */
-        if (stop || voice < 0 || out.loud || !run.words) break;
+        if (stop || voice < 0 || out.loud || !run.words || !OPT(O_PLAIN)) break;
         simplify();                      /* silence for words: once more, without the signs */
     }
     release(1L << 30);

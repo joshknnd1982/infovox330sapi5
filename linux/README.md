@@ -106,7 +106,7 @@ This turns the tags off:
 
     infovox330-settings ControlTags no
 
-`infovox330-settings` alone lists all settings. Two of them, `SetEngineVolume` and `RealTime`, are there because Windows has them. The engine takes both and changes nothing.
+`infovox330-settings` alone lists all settings. `EndPause` is the silence after a message, for example. Two of them, `SetEngineVolume` and `RealTime`, are there because Windows has them. The engine takes both and changes nothing.
 
 ## Remove it
 
@@ -121,7 +121,7 @@ The first command also deletes the engine and the voices from your folder. If yo
 - Speech Dispatcher has no events for words and sentences. It has index marks, and those work.
 - The volume is always applied to the sound, because the engine ignores its own. So there is no setting `SoftwareVolume`.
 - There are no log files of its own. Messages go to the log of Speech Dispatcher.
-- Some letters and signs silence a whole sentence on Windows. An American voice, for example, says nothing when there is an "ä" in the sentence. Here such a letter is replaced by a plain one, and the sentence is spoken.
+- Some letters and signs silence a whole sentence on Windows. An American voice, for example, says nothing when there is an "ä" in the sentence. Here such a letter is replaced by a plain one, and the sentence is spoken. `infovox330-settings PlainLetters no` makes it as on Windows.
 - Speech Dispatcher names punctuation at the level your screen reader asks for. So signs like `*` and `_` are only named when you want them.
 - The programs for testing on Windows are not here. The tests in this folder take their place.
 
