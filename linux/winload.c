@@ -1009,9 +1009,9 @@ CDE void *memcpy_(void *d, const void *s, u32 n) { return memmove(d, s, n); }
 CDE void *memset_(void *d, int c, u32 n) { return memset(d, c, n); }
 CDE u32 strlen_(const char *s) { return (u32)strlen(s); }
 CDE u32 wcslen_(const u16 *s) { return wide_length(s); }
-CDE char *strchr_(const char *s, int c) { return strchr(s, c); }
-CDE char *strrchr_(const char *s, int c) { return strrchr(s, c); }
-CDE char *strstr_(const char *a, const char *b) { return strstr(a, b); }
+CDE char *strchr_(const char *s, int c) { return (char *)(uintptr_t)strchr(s, c); }
+CDE char *strrchr_(const char *s, int c) { return (char *)(uintptr_t)strrchr(s, c); }
+CDE char *strstr_(const char *a, const char *b) { return (char *)(uintptr_t)strstr(a, b); }
 CDE char *strcpy_(char *d, const char *s) { return strcpy(d, s); }
 CDE int strncmp_(const char *a, const char *b, u32 n) { return strncmp(a, b, n); }
 CDE char *strdup_(const char *s) { u32 n = (u32)strlen(s) + 1; char *p = wl_alloc(n); if (p) memcpy(p, s, n); return p; }

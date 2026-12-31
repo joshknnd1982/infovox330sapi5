@@ -145,17 +145,18 @@ if [ -n "$source" ]; then
   trap 'exit 1' INT TERM HUP
   say "Infovox 330 is being copied from $source. This takes a minute or less."
   if [ -f "$source" ]; then
-    @innoextract@/bin/innoextract --silent --extract --output-dir "$new/out" -- "$source" \
+    @out@/libexec/infovox330/unpack "$source" "$new/files" \
       || trouble "$source could not be opened. It should be the Windows installer of Infovox 330, complete."
-    from=$(engine_in "$new/out")
   else
     from=$(engine_in "$source")
+    [ -n "$from" ] || trouble "Infovox 330 is not in $source. What is needed is infovox_host.dll, with the folders Ivx330 and Voices Ivx330 beside it, as the Windows version installs them."
+    # only what the voice needs, under its usual names; the rest of the Windows program stays behind
+    for name in infovox_host.dll Ivx330 'Voices Ivx330'; do
+      f=$(find "$from" -mindepth 1 -maxdepth 1 -iname "$name" | head -n 1)
+      mkdir -p "$new/files"
+      cp -r --no-preserve=mode,ownership -- "$f" "$new/files/$name" || trouble "Not every file could be copied. Is the disk full?"
+    done
   fi
-  [ -n "$from" ] || trouble "Infovox 330 is not in $source. What is needed is infovox_host.dll, with the folders Ivx330 and Voices Ivx330 beside it, as the Windows version installs them."
-  mkdir "$new/files"
-  # only what the voice needs; the rest of the Windows program stays behind
-  find "$from" -mindepth 1 -maxdepth 1 \( -iname infovox_host.dll -o -iname Ivx330 -o -iname 'Voices Ivx330' \) \
-    -exec cp -r --no-preserve=mode,ownership -t "$new/files" -- {} + || trouble "Not every file could be copied. Is the disk full?"
   # every voice says a word before anything is put in place
   SDM_DATADIR=$new/files "$module" --voices > "$new/voices" || true
   [ -s "$new/voices" ] || trouble "The files in $source are not complete: no voice was found."

@@ -140,7 +140,7 @@ static int read_voice(const char *s, int n, Tag *t)
         else if (k == 2) memcpy(t->accent, value, sizeof value);
         else {
             size_t m = strlen(shape);
-            snprintf(shape + m, sizeof shape - m, "%s%s=\"%s\"", m ? "," : "", keys[k], value);
+            if (snprintf(shape + m, sizeof shape - m, "%s%s=\"%s\"", m ? "," : "", keys[k], value) >= (int)(sizeof shape - m)) return 0;
         }
         if (i == n) break;
         if (s[i++] != ',') return 0;

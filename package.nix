@@ -20,7 +20,7 @@
 #
 # The engine is a 32-bit Windows library. The module is a small 32-bit Linux
 # program that loads it itself; there is no Wine in it.
-{ lib, stdenv, pkgsi686Linux, python3, coreutils, findutils, gnugrep, innoextract, engineFiles ? null }:
+{ lib, stdenv, pkgsi686Linux, python3, coreutils, findutils, gnugrep, xz, engineFiles ? null }:
 
 let
   cc32 = pkgsi686Linux.stdenv.cc;
@@ -36,6 +36,7 @@ stdenv.mkDerivation {
   };
 
   nativeBuildInputs = [ python3 ];
+  buildInputs = [ xz ];
   dontConfigure = true;
 
   buildPhase = ''
@@ -47,6 +48,7 @@ stdenv.mkDerivation {
     }
     build sd_infovox330 linux/sd_engine.c linux/adapter.c linux/ivx330.c linux/winload.c linux/voices.c
     build infovox330-voices linux/voices_main.c linux/voices.c
+    $CC -std=gnu11 -O2 -Wall -Wextra -o unpack linux/unpack.c -llzma
     runHook postBuild
   '';
 
@@ -69,6 +71,7 @@ stdenv.mkDerivation {
     install -Dm755 -t $out/bin sd_infovox330 infovox330-voices
     mkdir -p $out/libexec/speech-dispatcher-modules
     ln -s $out/bin/sd_infovox330 $out/libexec/speech-dispatcher-modules/sd_infovox330
+    install -Dm755 unpack $out/libexec/infovox330/unpack
     install -Dm644 linux/infovox330.conf $out/etc/speech-dispatcher/modules/infovox330.conf
     install -Dm644 linux/README.md $out/share/doc/infovox330/README.md
     ${lib.optionalString (engineFiles != null) ''
@@ -79,7 +82,7 @@ stdenv.mkDerivation {
       substitute linux/$f.sh $out/bin/infovox330-$f \
         --subst-var-by shell ${stdenv.shell} --subst-var out \
         --subst-var-by coreutils ${coreutils} --subst-var-by findutils ${findutils} \
-        --subst-var-by gnugrep ${gnugrep} --subst-var-by innoextract ${innoextract} \
+        --subst-var-by gnugrep ${gnugrep} \
         --subst-var-by module infovox330 --subst-var-by command infovox330 \
         --subst-var-by title "Infovox 330"
       chmod 755 $out/bin/infovox330-$f

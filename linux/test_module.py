@@ -123,7 +123,7 @@ SENTENCES = {
 }
 
 # Two words that differ in one letter with an accent, and not only in how they are written.
-PAIRS = {"es": ("a\u00f1o", "ano"), "fr": ("\u00e9t\u00e9", "ete"), "de": ("sch\u00f6n", "schon"), "da": ("g\u00e5r", "gar"),
+PAIRS = {"es": ("a\u00f1o", "ano"), "fr": ("march\u00e9", "marche"), "de": ("sch\u00f6n", "schon"), "da": ("g\u00e5r", "gar"),
          "sv": ("l\u00e4ra", "lara"), "nb": ("g\u00e5r", "gar"), "fi": ("s\u00e4\u00e4", "saa"), "is": ("\u00feak", "pak"),
          "pt": ("p\u00e3o", "pao"), "it": ("citt\u00e0", "citta")}
 
