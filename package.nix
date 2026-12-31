@@ -1,0 +1,116 @@
+# Infovox 330 for Speech Dispatcher, on NixOS and Sona Linux.
+#
+#   nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { }'
+#
+# What it installs:
+#   bin/sd_infovox330             the Speech Dispatcher module (linux/)
+#   bin/infovox330-voice-setup    puts the engine and the voices in place, from
+#                                 a copy that the person has, and adds the voice
+#   bin/infovox330-voices         voices of one's own
+#   bin/infovox330-settings       the engine's own settings
+#   bin/infovox330-say            says a text without Speech Dispatcher
+# nixos-module.nix adds the voice for everybody on a computer.
+#
+# The engine and its voices are commercial software of their publisher, and
+# this project gives no license for them (README.md). They are NOT in this
+# package. Who may pass them on can build it with them, engineFiles being a
+# folder with infovox_host.dll, Ivx330 and "Voices Ivx330", such as bin/ here:
+#
+#   callPackage ./package.nix { engineFiles = ./bin; }
+#
+# The engine is a 32-bit Windows library. The module is a small 32-bit Linux
+# program that loads it itself; there is no Wine in it.
+{ lib, stdenv, pkgsi686Linux, python3, coreutils, findutils, gnugrep, innoextract, engineFiles ? null }:
+
+let
+  cc32 = pkgsi686Linux.stdenv.cc;
+  libc32 = pkgsi686Linux.stdenv.cc.libc.static;
+in
+stdenv.mkDerivation {
+  pname = "infovox330-speechd";
+  version = "1.0.2";
+  # the Linux part only: the repository also holds the engine and its voices
+  src = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [ ./linux ./CHANGELOG.md ];
+  };
+
+  nativeBuildInputs = [ python3 ];
+  dontConfigure = true;
+
+  buildPhase = ''
+    runHook preBuild
+    build() {
+      ${cc32}/bin/cc -std=gnu11 -O2 -fno-strict-aliasing -mstackrealign -msse2 -mfpmath=sse -Wall -Wextra \
+        -Ilinux ${lib.optionalString (engineFiles != null) ''-DSDM_DATADIR="\"$out/share/infovox330\""''} \
+        -static -L${libc32}/lib -o "$@" -lpthread -lm
+    }
+    build sd_infovox330 linux/sd_engine.c linux/adapter.c linux/ivx330.c linux/winload.c linux/voices.c
+    build infovox330-voices linux/voices_main.c linux/voices.c
+    runHook postBuild
+  '';
+
+  # Without the engine there is no speech to test: then the tests are that
+  # every command says plainly what is missing.
+  doCheck = true;
+  checkPhase = ''
+    runHook preCheck
+    python3 linux/test_missing.py .
+    ${lib.optionalString (engineFiles != null) ''
+      export SDM_DATADIR=${engineFiles}
+      python3 linux/test_module.py ./sd_infovox330
+      python3 linux/test_voices.py .
+    ''}
+    runHook postCheck
+  '';
+
+  installPhase = ''
+    runHook preInstall
+    install -Dm755 -t $out/bin sd_infovox330 infovox330-voices
+    mkdir -p $out/libexec/speech-dispatcher-modules
+    ln -s $out/bin/sd_infovox330 $out/libexec/speech-dispatcher-modules/sd_infovox330
+    install -Dm644 linux/infovox330.conf $out/etc/speech-dispatcher/modules/infovox330.conf
+    install -Dm644 linux/README.md $out/share/doc/infovox330/README.md
+    ${lib.optionalString (engineFiles != null) ''
+      mkdir -p $out/share/infovox330
+      cp -r --no-preserve=mode ${engineFiles}/infovox_host.dll ${engineFiles}/Ivx330 "${engineFiles}/Voices Ivx330" $out/share/infovox330/
+    ''}
+    for f in say settings voice-setup; do
+      substitute linux/$f.sh $out/bin/infovox330-$f \
+        --subst-var-by shell ${stdenv.shell} --subst-var out \
+        --subst-var-by coreutils ${coreutils} --subst-var-by findutils ${findutils} \
+        --subst-var-by gnugrep ${gnugrep} --subst-var-by innoextract ${innoextract} \
+        --subst-var-by module infovox330 --subst-var-by command infovox330 \
+        --subst-var-by title "Infovox 330"
+      chmod 755 $out/bin/infovox330-$f
+    done
+    mkdir -p $out/share/applications
+    substitute linux/voice-setup.desktop $out/share/applications/infovox330-voice-setup.desktop \
+      --subst-var-by command infovox330 --subst-var-by title "Infovox 330"
+    runHook postInstall
+  '';
+
+  passthru.speechdModules = [ "infovox330" ];
+
+  meta = {
+    description = "Speaks with the sixteen voices of Infovox 330 through Speech Dispatcher, from your own copy of Infovox 330";
+    longDescription = ''
+      A Speech Dispatcher module for the sixteen Infovox 330 voices in twelve
+      languages: American and British English, Danish, Dutch, Finnish, French,
+      German, Icelandic, Italian, Norwegian, Spanish and Swedish. Linda, Orca,
+      Fenrir and every program that speaks through Speech Dispatcher can use
+      them.
+
+      The engine and its voices are commercial software and are not in this
+      package. The command infovox330-voice-setup takes them from a copy that
+      you have: the Windows installer of the project, or a Windows disk on which
+      it is installed.
+    '';
+    homepage = "https://github.com/joshknnd1982/infovox330sapi5";
+    # linux/ is under the MIT license, and nothing else is in the package,
+    # unless it is built with the engine, for which there is no license here.
+    license = if engineFiles == null then lib.licenses.mit else lib.licenses.unfree;
+    platforms = [ "x86_64-linux" ];
+    mainProgram = "infovox330-voices";
+  };
+}

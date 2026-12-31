@@ -1,0 +1,154 @@
+# Builds the Linux package the way Sona Linux does: with the same nixpkgs
+# commit, in Nix's sandbox (no internet during the build). Then it is tested.
+#
+# The package and the artifact have none of the files of the engine or its
+# voices. The tests need them: they take them from this repository and from its
+# Windows release, and give none of them away.
+#
+# On the branch sona-linux a failed job does not fail the whole run, so that no
+# e-mail goes out: look at the jobs, not at the run.
+name: Nix package
+
+on:
+  push:
+    branches: [sona-linux]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # The nixpkgs commit in github.com/sona-linux/Sona, flake.lock.
+  NIX_PATH: nixpkgs=https://github.com/NixOS/nixpkgs/archive/d4f25a3e562008648d45bcf2d70bcc7422cad84e.tar.gz
+  # the package for the tests: with the engine in it, and without the long checks of its build
+  WITH_ENGINE: with import <nixpkgs> { config.allowUnfree = true; }; (callPackage ./package.nix { engineFiles = ./bin; }).overrideAttrs { doCheck = false; }
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            sandbox = true
+      - name: Build
+        run: |
+          nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { }' -o result
+          find -L result -type f | xargs ls -l
+      - name: Nothing of the engine is in it
+        run: |
+          if find -L result -type f \( -iname '*.dll' -o -iname '*.ivx' -o -iname '*.ddb' -o -iname '*.phm' \) | grep .; then exit 1; fi
+          test "$(du -skL result | cut -f1)" -lt 5000
+      - name: Export the package and everything it needs
+        run: |
+          mkdir -p dist
+          name=$(basename "$(readlink -f result)" | cut -d- -f2-)
+          nix-store --export $(nix-store -qR ./result) | xz -T0 -6 > "dist/$name-x86_64-linux.nix-closure.xz"
+          readlink -f result > "dist/$name-x86_64-linux.store-path.txt"
+          ls -l dist
+          nix --extra-experimental-features nix-command path-info -rsh ./result
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nix-package
+          path: dist
+          compression-level: 0
+      # Sona Community's nixpkgs commit, and Sona's own
+      - name: Build with the other versions of nixpkgs too
+        if: ${{ !cancelled() }}
+        run: |
+          for rev in 1fbe61b5b2777efca71359c92e61e1a638760997 02a9f7a576edafdffba565cbfd9fabf5996e88f6; do
+            nix-build -I "nixpkgs=https://github.com/NixOS/nixpkgs/archive/$rev.tar.gz" \
+              -E 'with import <nixpkgs> { }; callPackage ./package.nix { }' --no-out-link || exit 1
+          done
+
+  # With the engine: every check of the build in the sandbox, and the sound
+  # compared with the recordings made on Windows.
+  engine:
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            sandbox = true
+      - name: Build
+        run: nix-build -E "$WITH_ENGINE" -o quick
+      - name: Compare the sound with the recordings from Windows
+        run: python3 linux/test_samples.py quick/bin/sd_infovox330 samples
+      - name: The checks of the module
+        if: ${{ !cancelled() }}
+        run: python3 linux/test_module.py quick/bin/sd_infovox330
+      - name: Voices of one's own, tags, and every letter in every voice
+        if: ${{ !cancelled() }}
+        run: python3 linux/test_voices.py quick/bin
+      - name: Build it with its checks
+        if: ${{ !cancelled() }}
+        run: nix-build -E 'with import <nixpkgs> { config.allowUnfree = true; }; callPackage ./package.nix { engineFiles = ./bin; }' --no-out-link
+
+  # How quickly it answers. The computer does nothing else meanwhile.
+  speed:
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+      - name: Build
+        run: nix-build -E "$WITH_ENGINE" -o quick
+      - name: Measure the module
+        run: python3 linux/test_latency.py quick/bin/sd_infovox330
+      - name: Hear it through a real Speech Dispatcher, beside eSpeak NG
+        if: ${{ !cancelled() }}
+        run: nix-shell -p speechd pulseaudio python3 procps --run "sh linux/test_server.sh ./quick infovox330 infovox330"
+
+  # A speech recogniser writes down what it hears of every voice.
+  languages:
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+      - name: Build
+        run: |
+          nix-build -E "$WITH_ENGINE" -o quick
+          nix-build '<nixpkgs>' -A espeak-ng -o espeak
+      - name: Listen to every voice
+        run: |
+          python3 -m venv /tmp/asr && /tmp/asr/bin/pip -q install faster-whisper
+          PATH=$PWD/espeak/bin:$PATH /tmp/asr/bin/python linux/test_languages.py quick/bin/sd_infovox330
+
+  # The exported package on a computer that has never seen it, installed with
+  # the commands in the guide, and the engine taken from the Windows installer.
+  install:
+    needs: build
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+      - uses: actions/download-artifact@v4
+        with:
+          name: nix-package
+          path: dist
+      - name: Install it
+        run: |
+          cd dist
+          xz -dc infovox330-speechd-*.nix-closure.xz | sudo "$(command -v nix-store)" --import > /dev/null
+          nix profile add "$(cat infovox330-speechd-*.store-path.txt)"
+          ls ~/.nix-profile/bin
+          infovox330-voices || true
+      - name: Set up the voices in every way, and remove them
+        run: |
+          curl -sSLf -o /tmp/Infovox330SAPI5_Setup_1.0.2.exe https://github.com/joshknnd1982/infovox330sapi5/releases/download/v1.0.2/Infovox330SAPI5_Setup_1.0.2.exe
+          sh linux/test_setup.sh "$(cat dist/*.store-path.txt)" /tmp/Infovox330SAPI5_Setup_1.0.2.exe bin
