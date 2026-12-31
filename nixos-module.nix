@@ -6,7 +6,8 @@
 #
 #   imports = [ /path/to/this/repository/nixos-module.nix ];
 #
-# The engine and its voices are not free software, so NixOS asks for this too:
+# The engine and its voices are freeware, not free software, so NixOS asks for
+# this too:
 #
 #   nixpkgs.config.allowUnfree = true;
 #

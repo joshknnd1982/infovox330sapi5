@@ -12,8 +12,8 @@
 #   share/infovox330              the engine and its voices
 # nixos-module.nix adds the voice for everybody on a computer.
 #
-# The engine and its voices are not free software: linux/README.md, "The
-# license", says whose they are. They come from bin/ here. Without them, the
+# The engine and its voices are freeware, and have no free software license:
+# linux/README.md, "The license", says more. They come from bin/ here. Without them, the
 # package takes them from a copy that the person has:
 #
 #   callPackage ./package.nix { engineFiles = null; }
@@ -114,11 +114,11 @@ stdenv.mkDerivation {
       them.
 
       The engine and its voices are the original ones for Windows, by
-      Babel-Infovox AB, and are not free software. The small program that loads
-      them on Linux is.
+      Babel-Infovox AB. They are freeware, not free software. The small program
+      that loads them on Linux is free software.
     '';
     homepage = "https://github.com/joshknnd1982/infovox330sapi5";
-    # linux/ is under the MIT license; the engine and its voices are not free.
+    # linux/ is under the MIT license; the engine and its voices are freeware
     license = [ lib.licenses.mit ] ++ lib.optional (engineFiles != null) lib.licenses.unfree;
     sourceProvenance = [ lib.sourceTypes.fromSource ] ++ lib.optional (engineFiles != null) lib.sourceTypes.binaryNativeCode;
     platforms = [ "x86_64-linux" ];

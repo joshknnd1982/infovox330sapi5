@@ -136,6 +136,6 @@ It copies the files, and lets every voice say two words before it puts anything 
 
 ## The license
 
-The files in this folder are under the MIT license. That does not cover the engine and its voices, which are not free software. The engine's own files name Babel-Infovox AB as their owner. Josh Kennedy, who makes this project, says that the owner gave permission to include them here.
+The files in this folder are under the MIT license. That does not cover the engine and its voices, which are freeware. The engine's own files name Babel-Infovox AB as their owner. Josh Kennedy, who makes this project, asked Acapela Group about the Infovox engines and was told that they are now freeware, which means free of charge. Josh Kennedy also says that the owner gave permission to include them here. They have no free software license, so Nix treats the package as unfree.
 
 Infovox 330 used to look for its license before it spoke. `infovox_host.dll` switches that off, on Windows and on Linux, and `cryput.dll` stands in for the publisher's license library. So the voices need no license file and no dongle.

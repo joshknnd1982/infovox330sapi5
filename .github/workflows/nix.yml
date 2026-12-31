@@ -1,8 +1,8 @@
 # Builds the Linux package the way Sona Linux does: with the same nixpkgs
 # commit, in Nix's sandbox (no internet during the build). Then it is tested.
 #
-# The package has the engine and its voices in it. They are not free software,
-# so allowUnfree is needed. It can also be built without them; that is tested too.
+# The package has the engine and its voices in it. They are freeware, not free
+# software, so allowUnfree is needed. It can also be built without them; that is tested too.
 #
 # On the branch sona-linux a failed job does not fail the whole run, so that no
 # e-mail goes out: look at the jobs, not at the run.
