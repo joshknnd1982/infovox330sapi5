@@ -2,15 +2,6 @@
 
 The sixteen Infovox 330 voices, in twelve languages, for Linda, Orca, Fenrir and every program that speaks through Speech Dispatcher. Made for Sona Linux and NixOS, on 64-bit Intel and AMD computers.
 
-## What you need
-
-The engine and its voices are commercial software of their publisher. They are not in this package, and this project gives no license for them. You need a copy that you may use. One of these is enough:
-
-- The Windows installer of this project, a file whose name starts with `Infovox330SAPI5_Setup`.
-- The disk of a Windows computer on which that program is installed.
-
-An old Infovox 330 CD alone is not enough. The engine is started by the file `infovox_host.dll`, as it is on Windows, and that file comes with the Windows version of this project.
-
 ## Install it
 
 Download the two files of the release for Sona Linux: one ends in `.nix-closure.xz`, the other in `.store-path.txt`. Then, in the folder with these files:
@@ -20,22 +11,17 @@ Download the two files of the release for Sona Linux: one ends in `.nix-closure.
 
 Or build it from this repository:
 
-    nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { }'
+    nix-build -E 'with import <nixpkgs> { config.allowUnfree = true; }; callPackage ./package.nix { }'
 
-## Set up the voices
+The engine and all sixteen voices are in it, about 200 megabytes. Nothing else is needed.
 
-Put the Windows installer in your downloads folder. Then start "Set up the Infovox 330 voice" from the menu. It tells you aloud what it does. In the end you hear "Infovox 330 is ready", in the new voice.
+## Add the voice
+
+Start "Set up the Infovox 330 voice" from the menu. In the end you hear "Infovox 330 is ready", in the new voice.
 
 In a terminal it is this command:
 
     infovox330-voice-setup
-
-It looks for the installer in your downloads, and for Infovox 330 on the Windows disks that are open. You can also name the place yourself:
-
-    infovox330-voice-setup ~/Downloads/Infovox330SAPI5_Setup_1.0.2.exe
-    infovox330-voice-setup "/run/media/me/Windows/Program Files (x86)/Infovox330SAPI5"
-
-It copies the engine and the voices, about 200 megabytes, and lets every voice say two words. Only when all of them speak is anything put in place. The installer is only opened, never run.
 
 Then choose Infovox 330 in Sona Manager, under Speech, or in your screen reader. Or try it:
 
@@ -43,13 +29,11 @@ Then choose Infovox 330 in Sona Manager, under Speech, or in your screen reader.
 
 ## For everybody, and for the text consoles
 
-Fenrir, the screen reader of the text consoles, runs as root. This command puts the voices in a place for everybody on the computer, and gives them to Fenrir. It asks for your password:
+Fenrir, the screen reader of the text consoles, runs as root. This command gives the voices to Fenrir. It asks for your password:
 
     infovox330-voice-setup --system
 
-Other people on the computer then need only `infovox330-voice-setup`, without any file.
-
-On NixOS, `nixos-module.nix` in this repository adds the voice for everybody. The engine still has to be put in place with the command above.
+On NixOS, `nixos-module.nix` in this repository adds the voice for everybody on the computer, and for Fenrir.
 
 ## The voices
 
@@ -113,7 +97,7 @@ This turns the tags off:
     infovox330-voice-setup --remove
     nix profile remove infovox330-speechd
 
-The first command also deletes the engine and the voices from your folder. If you set it up for everybody, use `infovox330-voice-setup --system --remove` too. Your own voices stay in `~/.config/speech-voices`.
+If you set it up for the text consoles, use `infovox330-voice-setup --system --remove` too. Your own voices stay in `~/.config/speech-voices`.
 
 ## What is different from Windows
 
@@ -127,15 +111,31 @@ The first command also deletes the engine and the voices from your folder. If yo
 
 ## What was not tested
 
-It was tested on computers without a sound card: a program listened to what the sound server played. No person has heard it yet on Sona Linux, and it was not tested with a Windows disk in a real computer.
+It was tested on computers without a sound card: a program listened to what the sound server played. No person has heard it yet on Sona Linux, and it was not tested on a real computer.
+
+## A package without the engine
+
+Who builds the package can leave the engine and its voices out:
+
+    nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { engineFiles = null; }'
+
+Then `infovox330-voice-setup` takes them from the Windows installer of this project in your downloads folder, or from the disk of a Windows computer on which that program is installed. You can also name the place:
+
+    infovox330-voice-setup ~/Downloads/Infovox330SAPI5_Setup_1.0.2.exe
+
+It copies the files, and lets every voice say two words before it puts anything in place. The installer is only opened, never run. With `--system` it puts them in a place for everybody.
 
 ## The files here
 
 - `winload.c` loads the engine's Windows libraries into a small 32-bit Linux program. There is no Wine in it.
 - `ivx330.c` speaks with the engine. `voices.c` reads the voices. `adapter.c` prepares the text and the sound.
-- `unpack.c` takes the engine and the voices out of the Windows installer.
+- `unpack.c` takes the engine and the voices out of the Windows installer, for the package without them.
 - `sd_engine.c` is the Speech Dispatcher module, the same in every engine's repository.
 - `voices_main.c` is the command `infovox330-voices`.
 - The files whose names start with `test_` are the tests.
 
-The files in this folder are under the MIT license. That does not cover the engine and its voices.
+## The license
+
+The files in this folder are under the MIT license. That does not cover the engine and its voices, which are not free software. The engine's own files name Babel-Infovox AB as their owner. Josh Kennedy, who makes this project, says that the owner gave permission to include them here.
+
+Infovox 330 used to look for its license before it spoke. `infovox_host.dll` switches that off, on Windows and on Linux, and `cryput.dll` stands in for the publisher's license library. So the voices need no license file and no dongle.

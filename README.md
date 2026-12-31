@@ -11,7 +11,7 @@ touching the registry.
 | Audio | 16 kHz, 16-bit, mono |
 | Architectures | x86 (engine in-process) and x64 (engine in a helper process) |
 
-On Sona Linux and NixOS the voices speak through Speech Dispatcher, for Linda, Orca and Fenrir, from the copy of Infovox 330 that you have: see the guide in [`linux/README.md`](linux/README.md).
+On Sona Linux and NixOS the voices speak through Speech Dispatcher, for Linda, Orca and Fenrir, with the engine and all sixteen voices in the package: see the guide in [`linux/README.md`](linux/README.md).
 
 ## What it is
 

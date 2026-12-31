@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Set up the @title@ voice
-Comment=Adds the @title@ voices for Linda, Orca and Fenrir, from the Windows installer in your downloads, and says when they are ready
+Comment=Adds the @title@ voices for Linda and Orca, and says when they are ready
 Exec=@command@-voice-setup --spoken
 Terminal=false
 Categories=Utility;Accessibility;

@@ -6,13 +6,9 @@
 #
 #   imports = [ /path/to/this/repository/nixos-module.nix ];
 #
-# The engine and its voices are not in the package. After this, one command puts
-# them in place for everybody, from the Windows installer or a Windows disk:
+# The engine and its voices are not free software, so NixOS asks for this too:
 #
-#   infovox330-voice-setup --system
-#
-# Until then Speech Dispatcher says in its log what is missing, and goes on with
-# its other voices.
+#   nixpkgs.config.allowUnfree = true;
 #
 # Sona Linux names its other voices to Speech Dispatcher already. A plain NixOS
 # lets Speech Dispatcher look for them, which it stops doing once a voice is

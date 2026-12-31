@@ -1,9 +1,8 @@
 # Builds the Linux package the way Sona Linux does: with the same nixpkgs
 # commit, in Nix's sandbox (no internet during the build). Then it is tested.
 #
-# The package and the artifact have none of the files of the engine or its
-# voices. The tests need them: they take them from this repository and from its
-# Windows release, and give none of them away.
+# The package has the engine and its voices in it. They are not free software,
+# so allowUnfree is needed. It can also be built without them; that is tested too.
 #
 # On the branch sona-linux a failed job does not fail the whole run, so that no
 # e-mail goes out: look at the jobs, not at the run.
@@ -24,8 +23,11 @@ concurrency:
 env:
   # The nixpkgs commit in github.com/sona-linux/Sona, flake.lock.
   NIX_PATH: nixpkgs=https://github.com/NixOS/nixpkgs/archive/d4f25a3e562008648d45bcf2d70bcc7422cad84e.tar.gz
-  # the package for the tests: with the engine in it, and without the long checks of its build
-  WITH_ENGINE: with import <nixpkgs> { config.allowUnfree = true; }; (callPackage ./package.nix { engineFiles = ./bin; }).overrideAttrs { doCheck = false; }
+  PACKAGE: with import <nixpkgs> { config.allowUnfree = true; }; callPackage ./package.nix { }
+  # for the tests: without the checks of its build, which the job "build" does
+  QUICK: with import <nixpkgs> { config.allowUnfree = true; }; (callPackage ./package.nix { }).overrideAttrs { doCheck = false; }
+  # without the engine and its voices
+  LEAN: with import <nixpkgs> { }; callPackage ./package.nix { engineFiles = null; }
 
 jobs:
   build:
@@ -40,12 +42,18 @@ jobs:
             sandbox = true
       - name: Build
         run: |
-          nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { }' -o result
-          find -L result -type f | xargs ls -l
-      - name: Nothing of the engine is in it
+          nix-build -E "$PACKAGE" -o result
+          find -L result -type f -exec ls -l {} +
+      - name: Every file of the engine and its voices is in it, unchanged
         run: |
-          if find -L result -type f \( -iname '*.dll' -o -iname '*.ivx' -o -iname '*.ddb' -o -iname '*.phm' \) | grep .; then exit 1; fi
-          test "$(du -skL result | cut -f1)" -lt 5000
+          for f in infovox_host.dll Ivx330 "Voices Ivx330"; do diff -r "bin/$f" "result/share/infovox330/$f" || exit 1; done
+          ls result/share/infovox330
+          test "$(ls result/share/infovox330 | wc -l)" = 3
+      - name: Without the engine nothing of it is in the package
+        run: |
+          nix-build -E "$LEAN" -o lean
+          if find -L lean -type f \( -iname '*.dll' -o -iname '*.ivx' -o -iname '*.ddb' -o -iname '*.phm' \) | grep .; then exit 1; fi
+          test "$(du -skL lean | cut -f1)" -lt 5000
       - name: Export the package and everything it needs
         run: |
           mkdir -p dist
@@ -63,7 +71,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           nix-instantiate --eval --strict -E '
-            let c = (import <nixpkgs/nixos> { configuration = { imports = [ ./nixos-module.nix ]; system.stateVersion = "26.05";
+            let c = (import <nixpkgs/nixos> { configuration = { imports = [ ./nixos-module.nix ]; nixpkgs.config.allowUnfree = true; system.stateVersion = "26.05";
                   boot.loader.grub.enable = false; fileSystems."/" = { device = "none"; fsType = "tmpfs"; }; }; }).config;
             in { conf = "${c.environment.etc."speech-dispatcher/modules/infovox330.conf".source}";
                  module = c.services.speechd.config; }'
@@ -73,11 +81,10 @@ jobs:
         run: |
           for rev in 1fbe61b5b2777efca71359c92e61e1a638760997 02a9f7a576edafdffba565cbfd9fabf5996e88f6; do
             nix-build -I "nixpkgs=https://github.com/NixOS/nixpkgs/archive/$rev.tar.gz" \
-              -E 'with import <nixpkgs> { }; callPackage ./package.nix { }' --no-out-link || exit 1
+              -E "$PACKAGE" --no-out-link || exit 1
           done
 
-  # With the engine: every check of the build in the sandbox, and the sound
-  # compared with the recordings made on Windows.
+  # The sound compared with the recordings made on Windows, and every check.
   engine:
     runs-on: ubuntu-24.04
     continue-on-error: ${{ github.ref_name == 'sona-linux' }}
@@ -89,7 +96,7 @@ jobs:
           extra_nix_config: |
             sandbox = true
       - name: Build
-        run: nix-build -E "$WITH_ENGINE" -o quick
+        run: nix-build -E "$QUICK" -o quick
       - name: Compare the sound with the recordings from Windows
         run: python3 linux/test_samples.py quick/bin/sd_infovox330 samples
       - name: The checks of the module
@@ -98,9 +105,6 @@ jobs:
       - name: Voices of one's own, tags, and every letter in every voice
         if: ${{ !cancelled() }}
         run: python3 linux/test_voices.py quick/bin
-      - name: Build it with its checks
-        if: ${{ !cancelled() }}
-        run: nix-build -E 'with import <nixpkgs> { config.allowUnfree = true; }; callPackage ./package.nix { engineFiles = ./bin; }' --no-out-link
 
   # How quickly it answers. The computer does nothing else meanwhile.
   speed:
@@ -111,7 +115,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: cachix/install-nix-action@v31
       - name: Build
-        run: nix-build -E "$WITH_ENGINE" -o quick
+        run: nix-build -E "$QUICK" -o quick
       - name: Measure the module
         run: python3 linux/test_latency.py quick/bin/sd_infovox330
       - name: Hear it through a real Speech Dispatcher, beside eSpeak NG
@@ -128,7 +132,7 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - name: Build
         run: |
-          nix-build -E "$WITH_ENGINE" -o quick
+          nix-build -E "$QUICK" -o quick
           nix-build '<nixpkgs>' -A espeak-ng -o espeak
       - name: Listen to every voice
         run: |
@@ -136,7 +140,8 @@ jobs:
           PATH=$PWD/espeak/bin:$PATH /tmp/asr/bin/python linux/test_languages.py quick/bin/sd_infovox330
 
   # The exported package on a computer that has never seen it, installed with
-  # the commands in the guide, and the engine taken from the Windows installer.
+  # the commands in the guide. Then the package without the engine, which takes
+  # it from the Windows installer.
   install:
     needs: build
     runs-on: ubuntu-24.04
@@ -155,8 +160,29 @@ jobs:
           xz -dc infovox330-speechd-*.nix-closure.xz | sudo "$(command -v nix-store)" --import > /dev/null
           nix profile add "$(cat infovox330-speechd-*.store-path.txt)"
           ls ~/.nix-profile/bin
-          infovox330-voices || true
-      - name: Set up the voices in every way, and remove them
+          test "$(sd_infovox330 --voices | wc -l)" = 16
+      - name: Add the voice, for the person and for the text consoles, and remove it
         run: |
+          infovox330-voice-setup | tee said
+          grep "^Infovox 330 is ready" said
+          test ! -e ~/.local/share/infovox330
+          module=~/.local/libexec/speech-dispatcher-modules/sd_infovox330
+          "$module" --wav x.wav -v "Swedish Ingmar" "God morgon."
+          test "$(stat -c %s x.wav)" -gt 10000
+          infovox330-voice-setup --console | tee said
+          grep "^Infovox 330 is ready for everybody" said
+          sudo test ! -e /var/lib/infovox330
+          n=$(sudo env -i HOME=/root PATH=/usr/bin:/bin sh -c 'printf "INIT\nLIST VOICES\nQUIT\n" | /root/.local/libexec/speech-dispatcher-modules/sd_infovox330' | grep -c '^200-')
+          test "$n" = 16
+          infovox330-voice-setup --console --remove
+          sudo test ! -e /root/.local/libexec/speech-dispatcher-modules/sd_infovox330
+          infovox330-voice-setup --remove
+          test ! -e "$module"
+          test "$(sd_infovox330 --voices | wc -l)" = 16
+          nix profile remove infovox330-speechd
+      - name: The package without the engine, set up in every way
+        if: ${{ !cancelled() }}
+        run: |
+          nix-build -E "$LEAN" -o lean
           curl -sSLf -o /tmp/Infovox330SAPI5_Setup_1.0.2.exe https://github.com/joshknnd1982/infovox330sapi5/releases/download/v1.0.2/Infovox330SAPI5_Setup_1.0.2.exe
-          sh linux/test_setup.sh "$(cat dist/*.store-path.txt)" /tmp/Infovox330SAPI5_Setup_1.0.2.exe bin
+          sh linux/test_setup.sh ./lean /tmp/Infovox330SAPI5_Setup_1.0.2.exe bin

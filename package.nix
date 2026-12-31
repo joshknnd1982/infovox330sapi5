@@ -1,26 +1,31 @@
 # Infovox 330 for Speech Dispatcher, on NixOS and Sona Linux.
 #
-#   nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { }'
+#   nix-build -E 'with import <nixpkgs> { config.allowUnfree = true; }; callPackage ./package.nix { }'
 #
 # What it installs:
 #   bin/sd_infovox330             the Speech Dispatcher module (linux/)
-#   bin/infovox330-voice-setup    puts the engine and the voices in place, from
-#                                 a copy that the person has, and adds the voice
+#   bin/infovox330-voice-setup    adds the voice for a person who uses plain Nix,
+#                                 or for the text consoles, or removes it
 #   bin/infovox330-voices         voices of one's own
 #   bin/infovox330-settings       the engine's own settings
 #   bin/infovox330-say            says a text without Speech Dispatcher
+#   share/infovox330              the engine and its voices
 # nixos-module.nix adds the voice for everybody on a computer.
 #
-# The engine and its voices are commercial software of their publisher, and
-# this project gives no license for them (README.md). They are NOT in this
-# package. Who may pass them on can build it with them, engineFiles being a
-# folder with infovox_host.dll, Ivx330 and "Voices Ivx330", such as bin/ here:
+# The engine and its voices are not free software: linux/README.md, "The
+# license", says whose they are. They come from bin/ here. Without them, the
+# package takes them from a copy that the person has:
 #
-#   callPackage ./package.nix { engineFiles = ./bin; }
+#   callPackage ./package.nix { engineFiles = null; }
 #
 # The engine is a 32-bit Windows library. The module is a small 32-bit Linux
 # program that loads it itself; there is no Wine in it.
-{ lib, stdenv, pkgsi686Linux, removeReferencesTo, python3, coreutils, findutils, gnugrep, xz, engineFiles ? null }:
+{ lib, stdenv, pkgsi686Linux, removeReferencesTo, python3, coreutils, findutils, gnugrep, xz
+, engineFiles ? lib.fileset.toSource {
+    root = ./bin;
+    fileset = lib.fileset.unions [ ./bin/infovox_host.dll ./bin/Ivx330 (./bin + "/Voices Ivx330") ];
+  }
+}:
 
 let
   cc32 = pkgsi686Linux.stdenv.cc;
@@ -100,7 +105,7 @@ stdenv.mkDerivation {
   passthru.speechdModules = [ "infovox330" ];
 
   meta = {
-    description = "Speaks with the sixteen voices of Infovox 330 through Speech Dispatcher, from your own copy of Infovox 330";
+    description = "Speaks with the sixteen voices of Infovox 330, in twelve languages, through Speech Dispatcher";
     longDescription = ''
       A Speech Dispatcher module for the sixteen Infovox 330 voices in twelve
       languages: American and British English, Danish, Dutch, Finnish, French,
@@ -108,15 +113,14 @@ stdenv.mkDerivation {
       Fenrir and every program that speaks through Speech Dispatcher can use
       them.
 
-      The engine and its voices are commercial software and are not in this
-      package. The command infovox330-voice-setup takes them from a copy that
-      you have: the Windows installer of the project, or a Windows disk on which
-      it is installed.
+      The engine and its voices are the original ones for Windows, by
+      Babel-Infovox AB, and are not free software. The small program that loads
+      them on Linux is.
     '';
     homepage = "https://github.com/joshknnd1982/infovox330sapi5";
-    # linux/ is under the MIT license, and nothing else is in the package,
-    # unless it is built with the engine, for which there is no license here.
-    license = if engineFiles == null then lib.licenses.mit else lib.licenses.unfree;
+    # linux/ is under the MIT license; the engine and its voices are not free.
+    license = [ lib.licenses.mit ] ++ lib.optional (engineFiles != null) lib.licenses.unfree;
+    sourceProvenance = [ lib.sourceTypes.fromSource ] ++ lib.optional (engineFiles != null) lib.sourceTypes.binaryNativeCode;
     platforms = [ "x86_64-linux" ];
     mainProgram = "infovox330-voices";
   };
