@@ -1,5 +1,10 @@
 # Changelog
 
+## Sona Linux and NixOS
+
+The voices speak on Linux too, through Speech Dispatcher. The package has the engine and
+all sixteen voices in it. The guide is [`linux/README.md`](linux/README.md). The Windows version is unchanged.
+
 ## 1.0.2
 
 Control tags in the text, the whole of the engine's rate and pitch range, and bookmarks in

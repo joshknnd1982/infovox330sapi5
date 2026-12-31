@@ -11,6 +11,8 @@ touching the registry.
 | Audio | 16 kHz, 16-bit, mono |
 | Architectures | x86 (engine in-process) and x64 (engine in a helper process) |
 
+On Sona Linux and NixOS the voices speak through Speech Dispatcher, for Linda, Orca and Fenrir, with the engine and all sixteen voices in the package: see the guide in [`linux/README.md`](linux/README.md).
+
 ## What it is
 
 Infovox 330 is a SAPI **4** engine, 32-bit only, and there will never be a 64-bit build of
