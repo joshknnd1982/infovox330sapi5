@@ -64,7 +64,7 @@ jobs:
         run: |
           nix-instantiate --eval --strict -E '
             let c = (import <nixpkgs/nixos> { configuration = { imports = [ ./nixos-module.nix ]; system.stateVersion = "26.05";
-                  boot.loader.grub.enable = false; fileSystems."/".device = "none"; }; }).config;
+                  boot.loader.grub.enable = false; fileSystems."/" = { device = "none"; fsType = "tmpfs"; }; }; }).config;
             in { conf = "${c.environment.etc."speech-dispatcher/modules/infovox330.conf".source}";
                  module = c.services.speechd.config; }'
       # Sona Community's nixpkgs commit, and Sona's own

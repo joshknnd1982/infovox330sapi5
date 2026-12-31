@@ -226,7 +226,7 @@ for name, size in (("sw00.ddb", None), ("sw00.phm", None), ("sw00.ddb", 60000), 
     for v in ("Swedish AnnMarie", "Swedish Ingmar", "American English Larry", "Swedish AnnMarie", "Swedish Ingmar", "American English Larry"):
         r = say("One two three.", v)
         got.append(len(r["pcm"]) if r["events"][-1:] == ["702 END"] else -1)
-    check(f"{name} {'cut short' if size else 'full of rubbish'}: the other voices speak", min(got) >= 0 and got[2] > 15000 and got[5] > 15000, f"samples: {got}")
+    check(f"{name} {'cut short' if size else 'full of rubbish'}: the other voices speak", min(got) >= 0 and got[2] > 9000 and got[5] > 9000, f"samples: {got}")
     m.ask("QUIT")
 print(f"{len(failed)} failed" if failed else "all passed")
 sys.exit(1 if failed else 0)

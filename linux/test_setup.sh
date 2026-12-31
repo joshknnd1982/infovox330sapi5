@@ -58,8 +58,8 @@ ls "$data" | sort | tr '\n' ' '; echo
 out=$("$setup" 2>&1) && has "a second time" "$out" "is ready"
 "$pkg/bin/infovox330-voices" add "Slow Larry" Larry
 "$pkg/bin/infovox330-voices" set "Slow Larry" Rate 100
-"$pkg/bin/infovox330-voices" say "Slow Larry" "Good morning." && [ "$(stat -c %s "$work/played.wav")" -gt 40000 ] \
-  && ok "a voice of one's own is heard" || fail "a voice of one's own is heard"
+"$pkg/bin/infovox330-voices" say "Slow Larry" && [ "$(stat -c %s "$work/played.wav")" -gt 120000 ] \
+  && ok "a voice of one's own is heard" || fail "a voice of one's own is heard: $(ls -l "$work")"
 rm "$HOME/.config/speech-voices/infovox330-voices.ini"
 "$setup" --remove > /dev/null
 menu
