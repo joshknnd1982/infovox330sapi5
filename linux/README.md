@@ -92,6 +92,10 @@ More commands:
 
 On Windows, `config.ini` is in the folder `%LOCALAPPDATA%\Infovox330 SAPI5`.
 
+For everybody on the computer, and for Fenrir on the text consoles, write `--system` first:
+
+    sudo infovox330-voices --system add "Slow Larry" Larry
+
 All of this stands in the text file `~/.config/speech-voices/infovox330-voices.ini`. You can edit it by hand. A change is heard in the next message.
 
 ## The engine's own tags

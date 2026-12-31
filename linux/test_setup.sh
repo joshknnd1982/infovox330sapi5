@@ -20,7 +20,22 @@ speaks() {                               # all voices are listed, and one is hea
 }
 registered() { test -f "$HOME/.config/speech-dispatcher/modules/infovox330.conf" && test -x "$HOME/.local/libexec/speech-dispatcher-modules/sd_infovox330"; }
 
+# what the menu entry says aloud, and what is played, is written down instead
+mkdir "$work/fake"
+printf '#!/bin/sh\nfor last; do :; done\necho "$last" >> "%s/said"\n' "$work" > "$work/fake/spd-say"
+printf '#!/bin/sh\ncp "$1" "%s/played.wav"\n' "$work" > "$work/fake/pw-play"
+chmod +x "$work/fake/spd-say" "$work/fake/pw-play"
+export PATH="$work/fake:$PATH"
+menu() {                                 # starts the menu entry
+  rm -f "$work/said"
+  PATH=$pkg/bin:$PATH sh -c "$(sed -n 's/^Exec=//p' "$pkg/share/applications/infovox330-voice-setup.desktop")" > /dev/null 2>&1
+  code=$?
+  sed 's/^/      said aloud: /' "$work/said"
+}
+
 person anna
+menu
+[ $code != 0 ] && grep -q "Then start this again" "$work/said" && ok "the menu entry says aloud what is missing" || fail "the menu entry says aloud what is missing"
 out=$("$setup" 2>&1) && fail "without the files it fails"
 has "without the files it says what to do" "$out" "Put the Windows installer, Infovox330SAPI5_Setup with its version, in your downloads folder"
 registered && fail "and adds nothing" || ok "and adds nothing"
@@ -41,6 +56,14 @@ ls "$HOME/.local/share" | grep -v '^infovox330$' && fail "something is left over
 ls "$data" | sort | tr '\n' ' '; echo
 [ "$(ls "$data" | wc -l)" = 3 ] && ok "only the engine and the voices are kept" || fail "only the engine and the voices are kept"
 out=$("$setup" 2>&1) && has "a second time" "$out" "is ready"
+"$pkg/bin/infovox330-voices" add "Slow Larry" Larry
+"$pkg/bin/infovox330-voices" set "Slow Larry" Rate 100
+"$pkg/bin/infovox330-voices" say "Slow Larry" "Good morning." && [ "$(stat -c %s "$work/played.wav")" -gt 40000 ] \
+  && ok "a voice of one's own is heard" || fail "a voice of one's own is heard"
+rm "$HOME/.config/speech-voices/infovox330-voices.ini"
+"$setup" --remove > /dev/null
+menu
+[ $code = 0 ] && tail -n 1 "$work/said" | grep -q "^Infovox 330 is ready" && ok "the menu entry finds the installer and says so" || fail "the menu entry finds the installer and says so"
 
 mkdir -p "$work/part" && cp -r "$files/." "$work/part/" && rm "$work/part/Ivx330/Ivx330nt.dll"
 out=$("$setup" "$work/part" 2>&1) && fail "a folder that lacks a file fails"

@@ -20,7 +20,7 @@
 #
 # The engine is a 32-bit Windows library. The module is a small 32-bit Linux
 # program that loads it itself; there is no Wine in it.
-{ lib, stdenv, pkgsi686Linux, python3, coreutils, findutils, gnugrep, xz, engineFiles ? null }:
+{ lib, stdenv, pkgsi686Linux, removeReferencesTo, python3, coreutils, findutils, gnugrep, xz, engineFiles ? null }:
 
 let
   cc32 = pkgsi686Linux.stdenv.cc;
@@ -35,7 +35,7 @@ stdenv.mkDerivation {
     fileset = lib.fileset.unions [ ./linux ./CHANGELOG.md ];
   };
 
-  nativeBuildInputs = [ python3 ];
+  nativeBuildInputs = [ python3 removeReferencesTo ];
   buildInputs = [ xz ];
   dontConfigure = true;
 
@@ -69,6 +69,8 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     install -Dm755 -t $out/bin sd_infovox330 infovox330-voices
+    # they hold all they need of the 32-bit C library, which would come along for a name in it
+    remove-references-to -t ${pkgsi686Linux.stdenv.cc.libc} $out/bin/*
     mkdir -p $out/libexec/speech-dispatcher-modules
     ln -s $out/bin/sd_infovox330 $out/libexec/speech-dispatcher-modules/sd_infovox330
     install -Dm755 unpack $out/libexec/infovox330/unpack
@@ -92,6 +94,8 @@ stdenv.mkDerivation {
       --subst-var-by command infovox330 --subst-var-by title "Infovox 330"
     runHook postInstall
   '';
+
+  disallowedReferences = [ pkgsi686Linux.stdenv.cc.libc ];
 
   passthru.speechdModules = [ "infovox330" ];
 

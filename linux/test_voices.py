@@ -3,7 +3,7 @@
 """test_voices.py FOLDER: voices of one's own, the engine's tags in a text, and
 the letters that the engine's rules stumble over. FOLDER has sd_infovox330 and
 infovox330-voices in it; the engine is where SDM_DATADIR says."""
-import array, os, subprocess, sys, tempfile, wave
+import array, os, random, subprocess, sys, tempfile, wave
 from test_module import Module, check, failed, loud      # this sets HOME to a new folder
 
 bin_ = os.path.abspath(sys.argv[1])
@@ -203,5 +203,30 @@ for i in range(120):
             short.append(v)
 check("120 messages cut off in sixteen voices, and the next ones whole", not short, ", ".join(short))
 m.ask("QUIT")
+
+# a voice whose files are damaged must not take the others with it
+data = os.environ.get("SDM_DATADIR") or f"{bin_}/../share/infovox330"
+random.seed(330)
+for name, size in (("sw00.ddb", None), ("sw00.phm", None), ("sw00.ddb", 60000), ("Swrules.ivx", None)):
+    folder = tempfile.mkdtemp()
+    os.makedirs(f"{folder}/Voices Ivx330")
+    os.symlink(os.path.abspath(f"{data}/Ivx330"), f"{folder}/Ivx330")
+    os.symlink(os.path.abspath(f"{data}/infovox_host.dll"), f"{folder}/infovox_host.dll")
+    for f in os.listdir(f"{data}/Voices Ivx330"):
+        if f != name:
+            os.symlink(os.path.abspath(f"{data}/Voices Ivx330/{f}"), f"{folder}/Voices Ivx330/{f}")
+    whole = open(f"{data}/Voices Ivx330/{name}", "rb").read()
+    with open(f"{folder}/Voices Ivx330/{name}", "wb") as f:
+        f.write(whole[:size] if size else whole[:2000] + random.randbytes(len(whole) - 2000))
+    os.environ["SDM_DATADIR"] = folder
+    m = Module(f"{bin_}/sd_infovox330")
+    m.ask("INIT")
+    m.send("AUDIO"); m.reply(); m.send("audio_output_method=server", "."); m.reply()
+    got = []
+    for v in ("Swedish AnnMarie", "Swedish Ingmar", "American English Larry", "Swedish AnnMarie", "Swedish Ingmar", "American English Larry"):
+        r = say("One two three.", v)
+        got.append(len(r["pcm"]) if r["events"][-1:] == ["702 END"] else -1)
+    check(f"{name} {'cut short' if size else 'full of rubbish'}: the other voices speak", min(got) >= 0 and got[2] > 15000 and got[5] > 15000, f"samples: {got}")
+    m.ask("QUIT")
 print(f"{len(failed)} failed" if failed else "all passed")
 sys.exit(1 if failed else 0)
