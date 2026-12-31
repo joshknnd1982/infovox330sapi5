@@ -105,6 +105,21 @@ jobs:
       - name: Voices of one's own, tags, and every letter in every voice
         if: ${{ !cancelled() }}
         run: python3 linux/test_voices.py quick/bin
+      # As in a virtual machine, and on some big disks. A 32-bit program built
+      # without 64-bit file numbers finds nothing there.
+      - name: From a disk whose file numbers need more than 32 bits
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir up both
+          sudo mount -t tmpfs none up
+          sudo mkdir up/new up/work
+          sudo mount -t overlay -o "xino=on,lowerdir=$(readlink -f quick)/share/infovox330,upperdir=up/new,workdir=up/work" none both
+          ls -i both
+          test "$(ls -i both | awk '$1 > 4294967295' | wc -l)" = 3
+          export SDM_DATADIR=$PWD/both
+          test "$(quick/bin/sd_infovox330 --voices | wc -l)" = 16
+          quick/bin/sd_infovox330 --wav big.wav "Hello, this is Larry."
+          test "$(stat -c %s big.wav)" -gt 10000
 
   # How quickly it answers. The computer does nothing else meanwhile.
   speed:

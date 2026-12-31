@@ -54,6 +54,10 @@ char *vox_read(const char *path)
     return b;
 }
 
+/* On a disk that numbers its files past 32 bits (virtiofs, a big XFS), readdir
+ * and stat fail in a 32-bit program that is built without 64-bit file numbers. */
+_Static_assert(sizeof(ino_t) == 8, "build with -D_FILE_OFFSET_BITS=64");
+
 /* A file in a folder, upper and lower case alike. */
 static int find_in(const char *folder, const char *name, char *out, size_t size)
 {

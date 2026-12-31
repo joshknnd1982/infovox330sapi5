@@ -47,7 +47,8 @@ stdenv.mkDerivation {
   buildPhase = ''
     runHook preBuild
     build() {
-      ${cc32}/bin/cc -std=gnu11 -O2 -fno-strict-aliasing -mstackrealign -msse2 -mfpmath=sse -Wall -Wextra \
+      # a 32-bit program can't read a folder on a disk with big file numbers without the first two
+      ${cc32}/bin/cc -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 -std=gnu11 -O2 -fno-strict-aliasing -mstackrealign -msse2 -mfpmath=sse -Wall -Wextra \
         -Ilinux ${lib.optionalString (engineFiles != null) ''-DSDM_DATADIR="\"$out/share/infovox330\""''} \
         -static -L${libc32}/lib -o "$@" -lpthread -lm
     }
