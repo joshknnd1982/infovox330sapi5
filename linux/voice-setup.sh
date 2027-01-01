@@ -24,7 +24,7 @@ disks that are open are searched.
 END
 }
 
-spoken= system= remove= source=
+spoken= system= remove= source= told= new=
 while [ $# -gt 0 ]; do
   case $1 in
   --spoken) spoken=1 ;;
@@ -41,7 +41,13 @@ done
 # The menu entry has no terminal to read, so what happens is said aloud.
 aloud() { [ -z "$spoken" ] || spd-say -w "$1" > /dev/null 2>&1 || true; }
 say() { echo "$1"; aloud "$1"; }
-trouble() { echo "$1" >&2; aloud "$1"; exit 1; }
+trouble() { echo "$1" >&2; told=1; aloud "$1"; exit 1; }
+ended() {                                # whatever it was that went wrong
+  [ -z "$new" ] || rm -rf "$new"
+  [ "$1" = 0 ] || [ -n "$told" ] \
+    || aloud "The Infovox 330 voices could not be added. Start infovox330-voice-setup in a terminal to read why."
+}
+trap 'ended $?' EXIT
 
 root=
 if [ "$(id -u)" = 0 ]; then root=1; fi
@@ -58,7 +64,8 @@ if [ -n "$system" ] && [ -z "$root" ]; then
   system= source=
 fi
 if [ -n "$system" ]; then                # root's own settings are what Fenrir's Speech Dispatcher reads
-  export HOME=/root
+  HOME=$(echo ~root)
+  export HOME
   unset XDG_CONFIG_HOME XDG_DATA_HOME
   files=$everybody
 else
@@ -66,27 +73,39 @@ else
 fi
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/speech-dispatcher/modules/infovox330.conf
 bin=$HOME/.local/libexec/speech-dispatcher-modules/sd_infovox330
+kept=$HOME/.local/state/infovox330-voice-setup    # for root: keeps Nix from deleting the voice
 
-again() {                                # Fenrir reads its voices as it starts
-  if [ -n "$system" ] && systemctl --quiet is-active fenrir.service 2> /dev/null; then
-    systemctl restart fenrir.service
-  fi
+again() {                                # Fenrir reads its voices as it starts; one that is closed stays closed
+  [ -z "$system" ] || systemctl try-restart fenrir.service 2> /dev/null || true
 }
 
-refresh() {                              # Sona names the engines in your own folder to Speech Dispatcher by itself
-  if [ -x /run/current-system/sw/bin/sona ]; then
-    /run/current-system/sw/bin/sona speech-refresh || true
-    return 0
-  fi
-  return 1
+# Sona names the engines in your own folder to Speech Dispatcher by itself.
+if command -v sona > /dev/null; then sona=1; else sona=; fi
+refresh() {
+  [ -n "$sona" ] || return 1
+  sona speech-refresh || true
 }
 
 ours() { [ ! -e "$bin" ] || grep -q 'infovox330-voice-setup' "$bin"; }
 
+release() {                              # what an earlier setup for root had kept
+  rm -f "$kept"
+  [ -e "$bin" ] && command -v nix-store > /dev/null || return 0
+  line=$(tail -n 1 "$bin")
+  line=${line#exec \"}
+  nix-store --query --roots "${line%/bin/sd_*}" 2> /dev/null | while read -r link _; do
+    case $link in */gcroots/infovox330-voice) rm -f "$link" ;; esac
+  done || true
+}
+
 if [ -n "$remove" ]; then
   ours || trouble "$bin was not made by this command, so it stays."
-  rm -f "$conf" "$bin"
-  if [ -n "$system" ]; then rm -f /nix/var/nix/gcroots/infovox330-voice; fi
+  [ -z "$system" ] || release
+  rm -f "$bin"
+  # settings that somebody changed are theirs, and stay
+  if [ -e "$conf" ] && [ "$(cat "$conf")" = "$(cat "@out@/etc/speech-dispatcher/modules/infovox330.conf")" ]; then
+    rm -f "$conf"
+  fi
   if [ -d "$files" ]; then
     rm -rf "$files/Ivx330" "$files/Voices Ivx330" "$files/infovox_host.dll"
     rmdir "$files" 2> /dev/null || true
@@ -141,7 +160,6 @@ if [ -n "$source" ]; then
   parent=${files%/*}
   mkdir -p "$parent"
   new=$(mktemp -d "$parent/infovox330.new.XXXXXX")
-  trap 'rm -rf "$new"' EXIT
   trap 'exit 1' INT TERM HUP
   say "Infovox 330 is being copied from $source. This takes a minute or less."
   if [ -f "$source" ]; then
@@ -175,26 +193,31 @@ if [ -n "$source" ]; then
   if [ -e "$files" ]; then mv "$files" "$files.old"; fi
   mv "$new/files" "$files"
   rm -rf "$files.old" "$new"
-  trap - EXIT INT TERM HUP
+  new=
+  trap - INT TERM HUP
   echo "$good voices are in $files now."
 fi
 
 # --------------------------------------------------------- Speech Dispatcher
 
 ours || trouble "$bin is there already, and was not made by this command. Nothing was changed there."
+# Where the installed program is, so that the voice follows its updates.
+here=$(command -v sd_infovox330 || echo "$module")
 mkdir -p "${conf%/*}" "${bin%/*}"
 [ -e "$conf" ] || install -m644 "@out@/etc/speech-dispatcher/modules/infovox330.conf" "$conf"
 if [ -n "$system" ]; then
   # root runs the installed copy itself, never one that a person could change
+  release
   if command -v nix-store > /dev/null; then
-    nix-store --realise "@out@" --add-root /nix/var/nix/gcroots/infovox330-voice > /dev/null || true
+    mkdir -p "${kept%/*}"
+    nix-store --realise "@out@" --add-root "$kept" > /dev/null || true
   fi
   printf '#!/bin/sh\n# made by infovox330-voice-setup\nexec "%s" "$@"\n' "$module" > "$bin"
 else cat > "$bin" <<END
 #!/bin/sh
 # made by infovox330-voice-setup
-for d in "\$HOME/.local/state/nix/profile" "\$HOME/.nix-profile" "/etc/profiles/per-user/\$(id -un)" /run/current-system/sw; do
-  [ -x "\$d/bin/sd_infovox330" ] && exec "\$d/bin/sd_infovox330" "\$@"
+for d in "${here%/*}" "\$HOME/.local/state/nix/profile/bin" "\$HOME/.nix-profile/bin"; do
+  [ -x "\$d/sd_infovox330" ] && exec "\$d/sd_infovox330" "\$@"
 done
 exec "$module" "\$@"
 END
@@ -202,7 +225,7 @@ fi
 chmod 755 "$bin"
 line="AddModule \"infovox330\" \"$bin\" \"infovox330.conf\""
 if [ -n "$system" ]; then
-  if refresh; then echo "Infovox 330 is ready for everybody and on the text consoles. Fenrir starts anew now, and its speech module can be set to infovox330."
+  if refresh; then echo "Infovox 330 is ready for everybody and on the text consoles. Fenrir starts anew now if it is running, and its speech module can be set to infovox330."
   else echo "Infovox 330 is ready for everybody and for programs that root runs. If root's speechd.conf has AddModule lines, add this one:"; echo "$line"; fi
   again
   exit 0
@@ -210,6 +233,7 @@ fi
 if refresh; then echo "Infovox 330 is ready. Choose it in Sona Manager, Speech, or try: spd-say -o infovox330 hello"
 else echo "Infovox 330 is ready. If your speechd.conf has AddModule lines, add this one:"; echo "$line"; fi
 if [ -n "$spoken" ]; then
+  if [ -n "$sona" ]; then where="Sona Manager, Speech"; else where="your screen reader's speech settings"; fi
   # in the new voice itself: hearing it is the proof that it works
-  spd-say -o infovox330 "Infovox 330 is ready. Choose it in Sona Manager, Speech." || true
+  spd-say -o infovox330 "Infovox 330 is ready. Choose it in $where." || aloud "Infovox 330 is ready. Choose it in $where."
 fi

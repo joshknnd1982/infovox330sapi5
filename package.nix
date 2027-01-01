@@ -33,7 +33,7 @@ let
 in
 stdenv.mkDerivation {
   pname = "infovox330-speechd";
-  version = "1.0.2";
+  version = "1.0.2-1";
   # the Linux part only: the repository also holds the engine and its voices
   src = lib.fileset.toSource {
     root = ./.;

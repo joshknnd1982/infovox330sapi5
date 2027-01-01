@@ -33,6 +33,8 @@ menu() {                                 # starts the menu entry
   sed 's/^/      said aloud: /' "$work/said"
 }
 
+grep -n 'run/current-system\|/nix/var\|/etc/nixos' "$setup" && fail "a folder of NixOS is written into the command" || ok "no folder of NixOS is written into the command"
+
 person anna
 menu
 [ $code != 0 ] && grep -q "Then start this again" "$work/said" && ok "the menu entry says aloud what is missing" || fail "the menu entry says aloud what is missing"
@@ -64,6 +66,25 @@ rm "$HOME/.config/speech-voices/infovox330-voices.ini"
 "$setup" --remove > /dev/null
 menu
 [ $code = 0 ] && tail -n 1 "$work/said" | grep -q "^Infovox 330 is ready" && ok "the menu entry finds the installer and says so" || fail "the menu entry finds the installer and says so"
+grep -q "Sona Manager" "$work/said" && fail "where Sona is not, it speaks of Sona Manager" || ok "where Sona is not, it doesn't speak of Sona Manager"
+# Sona's command, wherever it is, and an update of the package
+mkdir "$work/sona" "$work/place"
+printf '#!/bin/sh\necho "$*" > "%s/sona-did"\n' "$work" > "$work/sona/sona"
+printf '#!/bin/sh\necho "the installed one: $*"\n' > "$work/place/sd_infovox330"
+chmod +x "$work/sona/sona" "$work/place/sd_infovox330"
+PATH=$work/sona:$work/place:$PATH "$setup" > /dev/null 2>&1
+grep -qs speech-refresh "$work/sona-did" && ok "Sona is told, wherever its command is" || fail "Sona is told, wherever its command is"
+[ "$("$HOME/.local/libexec/speech-dispatcher-modules/sd_infovox330" --try)" = "the installed one: --try" ] && ok "the voice follows its updates" || fail "the voice follows its updates"
+"$setup" > /dev/null 2>&1
+echo "# mine" >> "$HOME/.config/speech-dispatcher/modules/infovox330.conf"
+"$setup" --remove > /dev/null
+grep -q "# mine" "$HOME/.config/speech-dispatcher/modules/infovox330.conf" && ok "settings that the person changed stay" || fail "settings that the person changed stay"
+rm -f "$HOME/.config/speech-dispatcher/modules/infovox330.conf"
+echo "no folder" > "$HOME/.local.file"; mv "$HOME/.local" "$HOME/.local.was"; mv "$HOME/.local.file" "$HOME/.local"
+menu
+[ $code != 0 ] && grep -q "could not be added" "$work/said" && ok "the menu entry says aloud when it can't write" || fail "the menu entry says aloud when it can't write"
+rm "$HOME/.local"; mv "$HOME/.local.was" "$HOME/.local"
+"$setup" > /dev/null 2>&1
 
 mkdir -p "$work/part" && cp -r "$files/." "$work/part/" && rm "$work/part/Ivx330/Ivx330nt.dll"
 out=$("$setup" "$work/part" 2>&1) && fail "a folder that lacks a file fails"
